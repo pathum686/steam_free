@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10141c">
+<title>Free Games</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  body { margin: 0 auto; max-width: 560px; padding: 16px; background: #10141c; color: #e8ecf3; font: 15px system-ui, sans-serif; }
+  h1 { margin: 0; font-size: 22px; } h2 { font-size: 16px; margin: 22px 0 10px; }
+  small { color: #93a0b4; }
+  select { width: 100%; margin-top: 12px; padding: 10px; border-radius: 8px; background: #1b2230; color: inherit; border: 0; font: inherit; }
+  article { background: #1b2230; border-radius: 12px; overflow: hidden; margin-bottom: 12px; }
+  img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; }
+  article div { padding: 12px; } h3 { margin: 0 0 4px; font-size: 16px; }
+  a { display: block; margin-top: 10px; padding: 11px; border-radius: 8px; background: #2f7d4f; color: #fff; text-align: center; text-decoration: none; font-weight: 600; }
+  a.soon { background: #3a4560; }
+  footer a { display: inline; background: none; padding: 0; color: #8ab4f8; }
+</style>
+<h1>Free Games</h1>
+<small id="updated">Loading...</small>
+<select id="store"><option value="">All stores</option></select>
+<h2>Free now</h2><section id="now"></section>
+<h2>Coming soon</h2><section id="soon"></section>
+<footer><small>Data: Epic Games Store and <a href="https://www.gamerpower.com">GamerPower</a></small></footer>
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, props) => Object.assign(document.createElement(tag), props);
+const date = (s) => new Date(s).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+let games = [];
+
+function card(g) {
+  const box = el("article"), body = el("div");
+  if (g.image) box.append(el("img", { src: g.image, alt: "", loading: "lazy" }));
+  const when = g.soon ? "Free from " + date(g.start) : g.end ? "Free until " + date(g.end) : "Limited time";
+  body.append(el("h3", { textContent: g.title }), el("small", { textContent: g.store + " · " + when }),
+    el("a", { href: /^https:\/\//.test(g.url) ? g.url : "#", target: "_blank", rel: "noopener",
+      className: g.soon ? "soon" : "", textContent: g.soon ? "View" : "Claim" }));
+  box.append(body);
+  return box;
+}
+
+function render() {
+  const store = $("store").value;
+  for (const [id, soon] of [["now", false], ["soon", true]]) {
+    const list = games.filter((g) => g.soon === soon && (!store || g.store === store)
+      && (!g.end || new Date(g.end) > Date.now()));
+    $(id).replaceChildren(...(list.length ? list.map(card) : [el("small", { textContent: "Nothing right now." })]));
+  }
+}
+
+fetch("games.json", { cache: "no-store" }).then((r) => r.json()).then((data) => {
+  games = data.games;
+  $("updated").textContent = "Updated " + date(data.updated)
+    + (data.errors.length ? " · could not load: " + data.errors.join(", ") : "");
+  for (const s of [...new Set(games.map((g) => g.store))].sort()) $("store").append(el("option", { textContent: s }));
+  $("store").onchange = render;
+  render();
+}).catch(() => ($("updated").textContent = "Could not load the list. Try again later."));
+</script>
+</html>
